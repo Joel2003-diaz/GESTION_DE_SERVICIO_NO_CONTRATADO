@@ -3,7 +3,7 @@ const $ = (sel) => document.querySelector(sel);
 const state = {
   registros: [],
   editando: false,
-  filtroEmpresa: 'Todas' // Estado para el filtro lateral
+  filtroEmpresa: 'Todas'
 };
 
 /* ==================== UTILIDADES ==================== */
@@ -58,6 +58,17 @@ function escapeHtml(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// ✅ NUEVO: normaliza el CUPS a 6 dígitos con ceros a la izquierda.
+// Si viene como número (53202) lo convierte a string y rellena (053202).
+// Si ya es string correcto (053202) lo deja igual.
+// Si trae letras u otros formatos, lo devuelve tal cual sin tocar.
+function normalizarCups(cups) {
+  if (cups === null || cups === undefined) return '';
+  const s = String(cups).trim();
+  if (s === '') return '';
+  return /^\d+$/.test(s) ? s.padStart(6, '0') : s;
+}
+
 /* ==================== BÚSQUEDA ==================== */
 function normalizar(texto) {
   return String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -74,12 +85,10 @@ function coincideBusqueda(registro, termino) {
 function renderSidebar() {
   const lista = $('#lista-empresas');
   const badgeTotal = $('#badge-total');
-  
-  // Badge de "Todas"
+
   badgeTotal.textContent = state.registros.length;
   badgeTotal.setAttribute('data-count', state.registros.length);
 
-  // Contar registros por empresa
   const conteo = {};
   state.registros.forEach(r => {
     const emp = r.empresa || 'Sin Empresa';
@@ -88,7 +97,6 @@ function renderSidebar() {
 
   const empresasOrdenadas = Object.keys(conteo).sort();
 
-  // Inyectar HTML
   lista.innerHTML = empresasOrdenadas.map(emp => `
     <button class="sidebar-item ${state.filtroEmpresa === emp ? 'active' : ''}" data-empresa="${escapeHtml(emp)}">
       <div class="item-left">
@@ -98,22 +106,19 @@ function renderSidebar() {
       <span class="badge" data-count="${conteo[emp]}">${conteo[emp]}</span>
     </button>
   `).join('');
-  
-  // Actualizar el estado visual del botón "Todas"
+
   $('#btn-filtro-todas').classList.toggle('active', state.filtroEmpresa === 'Todas');
 }
 
 /* ==================== RENDER TABLA ==================== */
 function renderTabla(filtroTexto = '') {
   const tbody = $('#tbody');
-  
-  // 1. Filtrar por menú lateral
+
   let datos = state.registros;
   if (state.filtroEmpresa !== 'Todas') {
     datos = datos.filter(r => (r.empresa || 'Sin Empresa') === state.filtroEmpresa);
   }
 
-  // 2. Filtrar por barra de búsqueda
   datos = datos.filter(r => coincideBusqueda(r, filtroTexto));
 
   if (datos.length === 0) {
@@ -162,12 +167,16 @@ function cerrarDetalle() { $('#modal-detalle').classList.add('hidden'); }
 async function cargarDatos() {
   try {
     const res = await API.listar();
-    state.registros = res.data || [];
-    
-    // Una vez cargados los datos, actualizamos el sidebar y la tabla
+
+    // ✅ Normaliza TODOS los CUPS al entrar (recupera ceros perdidos en registros viejos)
+    state.registros = (res.data || []).map(r => ({
+      ...r,
+      cups: normalizarCups(r.cups)
+    }));
+
     renderSidebar();
     renderTabla($('#search').value);
-    
+
   } catch (err) {
     showToast('Error al cargar datos: ' + err.message, 'error');
     $('#tbody').innerHTML = `<tr><td colspan="10" class="empty">⚠️ No se pudo conectar con la API.</td></tr>`;
@@ -177,10 +186,28 @@ async function cargarDatos() {
 async function guardar(e) {
   e.preventDefault();
   const data = {
-    cups: $('#cups').value.trim(), descripcion: $('#descripcion').value.trim(), empresa: $('#empresa').value.trim(),
-    valor: $('#valor').value.trim(), paquete: $('#paquete').value.trim(), visto: $('#visto').value.trim(),
-    documento: $('#documento').value.trim(), nombre: $('#nombre').value.trim(), especialidad: $('#especialidad').value.trim()
+    // ✅ String puro — nunca number/parseInt (eso perdería el cero)
+    cups: String($('#cups').value || '').trim(),
+    descripcion: $('#descripcion').value.trim(),
+    empresa: $('#empresa').value.trim(),
+    valor: $('#valor').value.trim(),
+    paquete: $('#paquete').value.trim(),
+    visto: $('#visto').value.trim(),
+    documento: $('#documento').value.trim(),
+    nombre: $('#nombre').value.trim(),
+    especialidad: $('#especialidad').value.trim()
   };
+
+  // ✅ Normalizar y validar CUPS antes de enviar
+  if (data.cups !== '') {
+    data.cups = normalizarCups(data.cups);
+    if (!/^\d{6}$/.test(data.cups)) {
+      $('#cups').classList.add('invalid');
+      showToast('El CUPS debe tener 6 dígitos (ej: 053202).', 'error');
+      return;
+    }
+    $('#cups').classList.remove('invalid');
+  }
 
   if (!validarFormulario(data)) {
     showToast('Complete los campos obligatorios.', 'error');
@@ -207,7 +234,7 @@ function cargarEnFormulario(rowId) {
   const r = state.registros.find(x => String(x.rowId) === String(rowId));
   if (!r) return;
   $('#row-id').value = r.rowId;
-  $('#cups').value = r.cups || '';
+  $('#cups').value = normalizarCups(r.cups); // ✅ refuerzo: siempre con ceros
   $('#descripcion').value = r.descripcion || '';
   $('#empresa').value = r.empresa || '';
   $('#valor').value = r.valor || '';
@@ -216,7 +243,7 @@ function cargarEnFormulario(rowId) {
   $('#documento').value = r.documento || '';
   $('#nombre').value = r.nombre || '';
   $('#especialidad').value = r.especialidad || '';
-  
+
   state.editando = true;
   $('#form-title').textContent = 'Editar Gestión';
   $('#btn-submit').textContent = 'Actualizar';
@@ -238,8 +265,7 @@ async function eliminar(rowId) {
 
 /* ==================== EVENTOS ==================== */
 document.addEventListener('DOMContentLoaded', () => {
-  
-  // Crear overlay para el menú móvil
+
   const overlay = document.createElement('div');
   overlay.className = 'sidebar-overlay';
   document.body.appendChild(overlay);
@@ -254,31 +280,27 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#btn-close-sidebar').addEventListener('click', toggleSidebar);
   overlay.addEventListener('click', toggleSidebar);
 
-  // Clic en los items del Sidebar (Empresas)
   $('.sidebar').addEventListener('click', (e) => {
     const btn = e.target.closest('.sidebar-item');
     if (!btn) return;
-    
+
     state.filtroEmpresa = btn.dataset.empresa;
-    
+
     document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
     btn.classList.add('active');
 
-    // Si estamos en móvil, cerramos el menú automáticamente
     if (window.innerWidth <= 900) toggleSidebar();
 
     renderTabla($('#search').value);
   });
 
-  // Botones principales
   $('#btn-nueva').addEventListener('click', () => { limpiarFormulario(); abrirModal(); });
   $('#btn-refresh').addEventListener('click', cargarDatos);
 
-  // Modales
   $('#btn-close').addEventListener('click', cerrarModal);
   $('#btn-cancel').addEventListener('click', cerrarModal);
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') cerrarModal(); });
-  
+
   $('#btn-close-detalle').addEventListener('click', cerrarDetalle);
   $('#btn-cerrar-detalle').addEventListener('click', cerrarDetalle);
   $('#modal-detalle').addEventListener('click', (e) => { if (e.target.id === 'modal-detalle') cerrarDetalle(); });
@@ -290,13 +312,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Formulario
   $('#form-gestion').addEventListener('submit', guardar);
 
-  // Buscador de texto
   $('#search').addEventListener('input', (e) => renderTabla(e.target.value));
 
-  // Delegación de eventos (Editar, Eliminar, Detalle)
   $('#tbody').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
     if (btn) {
@@ -309,6 +328,5 @@ document.addEventListener('DOMContentLoaded', () => {
     if (celda) abrirDetalle(celda.dataset.id);
   });
 
-  // Iniciar
   cargarDatos();
 });
