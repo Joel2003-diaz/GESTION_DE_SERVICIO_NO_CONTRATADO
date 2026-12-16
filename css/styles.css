@@ -1,446 +1,166 @@
-/* ==================== VARIABLES ==================== */
-:root {
-  color-scheme: dark;
-  --primary: #7c8cff;
-  --primary-hover: #6474f5;
-  --primary-dark: #4f46e5;
-  --primary-light: rgba(124, 140, 255, .16);
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestión de Procedimientos</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
 
-  --danger: #ef4444;
-  --danger-hover: #dc2626;
-  --danger-light: rgba(239, 68, 68, .16);
+<header class="app-header">
+  <div class="header-content">
+    <button id="btn-toggle-sidebar" class="btn ghost mobile-only" type="button" aria-label="Abrir menú">☰</button>
+    <div class="header-text">
+      <h1>📋 Gestión de Procedimientos</h1>
+      <p class="subtitle">Registro y administración de gestiones de pacientes</p>
+    </div>
+  </div>
+</header>
 
-  --success: #22c55e;
-  --success-light: rgba(34, 197, 94, .16);
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h3>MENÚ DE FILTROS</h3>
+      <button id="btn-close-sidebar" class="btn-close mobile-only" type="button" aria-label="Cerrar menú">✕</button>
+    </div>
 
-  --bg: #070b14;
-  --bg-alt: #0f172a;
-  --card: rgba(15, 23, 42, .68);
-  --text: #e5e7eb;
-  --text-soft: #cbd5e1;
-  --muted: #94a3b8;
-  --border: rgba(148, 163, 184, .14);
-  --border-strong: rgba(148, 163, 184, .28);
+    <div class="sidebar-list">
+      <button id="btn-filtro-todas" class="sidebar-item active" type="button" data-empresa="Todas">
+        <div class="item-left">
+          <span class="icon">🏢</span>
+          <span>Todas las Empresas</span>
+        </div>
+        <span id="badge-total" class="badge" data-count="0">0</span>
+      </button>
+    </div>
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .25);
-  --shadow-md: 0 12px 30px rgba(0, 0, 0, .28);
-  --shadow-lg: 0 22px 60px rgba(0, 0, 0, .38);
-  --shadow-xl: 0 30px 90px rgba(0, 0, 0, .55);
+    <div id="lista-empresas" class="sidebar-list"></div>
+  </aside>
 
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 18px;
+  <main class="container">
+    <section class="card">
+      <div class="table-header">
+        <h2>📋 Gestiones Registradas</h2>
+        <div class="header-actions">
+          <button id="btn-refresh" class="btn secondary" type="button">🔄 Refrescar</button>
+          <button id="btn-nueva" class="btn primary" type="button">＋ Nueva Gestión</button>
+        </div>
+      </div>
 
-  --t-fast: .15s ease;
-  --t-base: .25s ease;
-}
+      <div class="search-bar">
+        <input id="search" type="search" placeholder="🔍 Buscar por CUPS, descripción, empresa o especialidad..." autocomplete="off">
+      </div>
 
-/* ==================== RESET ==================== */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; }
+      <table>
+        <thead>
+          <tr>
+            <th>CUPS</th>
+            <th>Descripción</th>
+            <th>Especialidad</th>
+            <th>Empresa</th>
+            <th>Valor</th>
+            <th>Paquete Qx</th>
+            <th>Visto bueno</th>
+            <th>Documento</th>
+            <th>Paciente</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr class="empty-row"><td colspan="10" class="empty">No se encontraron registros.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</div>
 
-body {
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  background:
-    radial-gradient(circle at 15% 0%, rgba(124, 140, 255, .18), transparent 34%),
-    radial-gradient(circle at 90% 10%, rgba(139, 92, 246, .16), transparent 30%),
-    radial-gradient(circle at 50% 100%, rgba(37, 99, 235, .12), transparent 40%),
-    var(--bg);
-  color: var(--text);
-  line-height: 1.55;
-  font-size: 15px;
-  -webkit-font-smoothing: antialiased;
-  min-height: 100vh;
-}
+<!-- Modal formulario -->
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="form-title">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 id="form-title">Registrar Nueva Gestión</h2>
+      <button id="btn-close" class="btn-close" type="button" aria-label="Cerrar">✕</button>
+    </div>
 
-/* ==================== HEADER ==================== */
-.app-header {
-  background: rgba(8, 12, 24, .62);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  color: #fff;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  z-index: 100;
-}
+    <form id="form-gestion" novalidate>
+      <input type="hidden" id="row-id">
 
-.header-content {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  max-width: 1400px;
-  margin: 0 auto;
-}
+      <div class="grid">
+        <div class="field">
+          <label for="cups">Código CUPS <span class="opt">(6 dígitos)</span></label>
+          <input id="cups" type="text" inputmode="numeric" maxlength="6" placeholder="053202">
+        </div>
 
-.header-text h1 {
-  font-size: 1.4rem;
-  font-weight: 800;
-  letter-spacing: -.03em;
-  background: linear-gradient(90deg, #fff, #a5b4fc, #c4b5fd);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+        <div class="field">
+          <label for="especialidad">Especialidad</label>
+          <input id="especialidad" type="text" placeholder="Ej: Ortopedia">
+        </div>
 
-.header-text .subtitle {
-  font-size: .85rem;
-  color: var(--muted);
-  margin-top: 2px;
-}
+        <div class="field full">
+          <label for="descripcion">Descripción</label>
+          <input id="descripcion" type="text" placeholder="Descripción del procedimiento">
+        </div>
 
-/* ==================== LAYOUT CON SIDEBAR ==================== */
-.app-layout {
-  display: flex;
-  max-width: 1400px;
-  margin: 0 auto;
-  min-height: calc(100vh - 70px);
-}
+        <div class="field">
+          <label for="empresa">Empresa</label>
+          <input id="empresa" type="text" placeholder="Nombre de la empresa">
+        </div>
 
-/* SIDEBAR */
-.sidebar {
-  width: 290px;
-  background: rgba(8, 12, 24, 0.95);
-  border-right: 1px solid var(--border);
-  backdrop-filter: blur(18px);
-  display: flex;
-  flex-direction: column;
-  padding: 20px 0;
-  position: sticky;
-  top: 70px;
-  height: calc(100vh - 70px);
-  overflow-y: auto;
-  transition: transform 0.3s ease;
-  z-index: 90;
-}
+        <div class="field">
+          <label for="valor">Valor</label>
+          <input id="valor" type="text" inputmode="numeric" placeholder="Ej: 50000">
+        </div>
 
-.sidebar-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 20px 15px;
-  margin-bottom: 5px;
-}
+        <div class="field">
+          <label for="paquete">Paquete Qx</label>
+          <input id="paquete" type="text" placeholder="Paquete quirúrgico">
+        </div>
 
-.sidebar-header h3 {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--muted);
-  font-weight: 700;
-}
+        <div class="field">
+          <label for="visto">Visto bueno por</label>
+          <input id="visto" type="text" placeholder="Nombre de quien da el visto bueno">
+        </div>
 
-/* Items del Menú Lateral */
-.sidebar-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  padding: 12px 20px;
-  background: transparent;
-  border: none;
-  color: var(--text-soft);
-  font-size: 0.95rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-  text-align: left;
-  border-left: 3px solid transparent;
-}
+        <div class="field">
+          <label for="documento">Documento paciente</label>
+          <input id="documento" type="text" placeholder="Número de documento">
+        </div>
 
-.sidebar-item:hover {
-  background: rgba(124, 140, 255, 0.08);
-  color: #fff;
-}
+        <div class="field">
+          <label for="nombre">Nombre paciente</label>
+          <input id="nombre" type="text" placeholder="Nombre completo">
+        </div>
+      </div>
 
-.sidebar-item.active {
-  background: rgba(124, 140, 255, 0.15);
-  color: #fff;
-  font-weight: 600;
-  border-left-color: var(--primary);
-}
+      <div class="actions">
+        <button id="btn-submit" class="btn primary" type="submit">Guardar</button>
+        <button id="btn-cancel" class="btn secondary" type="button">Cancelar</button>
+      </div>
+    </form>
+  </div>
+</div>
 
-.item-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
+<!-- Modal detalle -->
+<div id="modal-detalle" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detalle-title">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 id="detalle-title">Detalle</h2>
+      <button id="btn-close-detalle" class="btn-close" type="button" aria-label="Cerrar">✕</button>
+    </div>
 
-.sidebar-item .icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  background: var(--bg-alt);
-  border-radius: 4px;
-  font-size: 0.8rem;
-}
+    <dl id="detalle-contenido" class="detalle-grid"></dl>
 
-/* Puntito estilo captura */
-.sidebar-item .dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 2px solid var(--muted);
-  display: inline-block;
-  margin-left: 6px;
-  transition: all 0.2s;
-}
+    <div class="actions">
+      <button id="btn-cerrar-detalle" class="btn secondary" type="button">Cerrar</button>
+    </div>
+  </div>
+</div>
 
-.sidebar-item.active .dot {
-  border-color: var(--primary);
-  background: var(--primary);
-}
+<div id="toast" class="toast hidden"></div>
 
-/* Badge Naranja */
-.sidebar-item .badge {
-  background: #f59e0b;
-  color: #000;
-  font-size: 0.75rem;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 6px;
-  min-width: 24px;
-  text-align: center;
-}
-
-.sidebar-item .badge[data-count="0"] { display: none; }
-.sidebar-list { display: flex; flex-direction: column; }
-
-/* CONTENEDOR PRINCIPAL */
-.container {
-  flex: 1;
-  padding: 28px 32px;
-  overflow: hidden;
-}
-
-.card {
-  background: var(--card);
-  border-radius: var(--radius-lg);
-  padding: 26px;
-  box-shadow: var(--shadow-md);
-  border: 1px solid var(--border);
-  backdrop-filter: blur(18px);
-}
-
-.card h2 {
-  font-size: 1.12rem;
-  font-weight: 700;
-  margin-bottom: 18px;
-  color: #f8fafc;
-}
-
-/* HEADER DE TABLA Y BÚSQUEDA */
-.table-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-
-.search-bar { margin: 0 auto 26px; max-width: 720px; }
-.search-bar input {
-  width: 100%;
-  padding: 15px 52px 15px 22px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  font-size: .95rem;
-  color: var(--text);
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='7'/><path d='m20 20-3.5-3.5'/></svg>") no-repeat right 20px center, rgba(15, 23, 42, .72);
-  transition: all var(--t-fast);
-}
-.search-bar input:focus {
-  outline: none;
-  border-color: rgba(124, 140, 255, .7);
-  box-shadow: 0 0 0 5px rgba(124, 140, 255, .14);
-}
-
-/* ==================== TABLA EN TARJETAS ==================== */
-.table-wrap { overflow: visible; }
-table { width: 100%; border-collapse: separate; border-spacing: 0 14px; }
-thead { display: none; }
-tbody { display: block; counter-reset: card; }
-
-tbody tr {
-  counter-increment: card;
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  gap: 14px 18px;
-  padding: 20px 22px 16px;
-  background: linear-gradient(135deg, rgba(30, 41, 59, .72), rgba(15, 23, 42, .78));
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  position: relative;
-  transition: transform var(--t-base), border-color var(--t-base);
-}
-
-tbody tr::before {
-  content: counter(card, decimal-leading-zero);
-  position: absolute;
-  top: 18px; right: 20px;
-  font-size: .72rem; font-weight: 800;
-  color: rgba(148, 163, 184, .55);
-}
-
-tbody tr:hover {
-  transform: translateY(-2px);
-  border-color: rgba(124, 140, 255, .42);
-}
-
-tbody td {
-  display: flex; flex-direction: column; gap: 4px;
-  padding: 0; border: none; font-size: .92rem; word-break: break-word;
-}
-
-tbody td::before {
-  font-size: .68rem; font-weight: 800;
-  letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
-}
-
-/* Etiquetas */
-tbody td:nth-child(1)::before { content: "CUPS"; }
-tbody td:nth-child(2)::before { content: "Descripción"; }
-tbody td:nth-child(3)::before { content: "Especialidad"; }
-tbody td:nth-child(4)::before { content: "Empresa"; }
-tbody td:nth-child(5)::before { content: "Valor"; }
-tbody td:nth-child(6)::before { content: "Paquete Qx"; }
-tbody td:nth-child(7)::before { content: "Visto bueno"; }
-tbody td:nth-child(8)::before { content: "Documento"; }
-tbody td:nth-child(9)::before { content: "Paciente"; }
-tbody td:nth-child(10)::before { content: "Acciones"; }
-
-/* Distribución Desktop */
-tbody td:nth-child(1) { grid-column: span 2; }
-tbody td:nth-child(2) { grid-column: span 4; }
-tbody td:nth-child(3) { grid-column: span 3; }
-tbody td:nth-child(4) { grid-column: span 3; }
-tbody td:nth-child(5) { grid-column: span 2; }
-tbody td:nth-child(6) { grid-column: span 2; }
-tbody td:nth-child(7) { grid-column: span 2; }
-tbody td:nth-child(8) { grid-column: span 2; }
-tbody td:nth-child(9) { grid-column: span 4; }
-
-tbody td.actions-cell {
-  grid-column: 1 / -1; flex-direction: row; align-items: center;
-  justify-content: flex-end; gap: 8px; margin-top: 4px;
-  padding-top: 12px; border-top: 1px solid var(--border);
-}
-tbody td.actions-cell::before { margin-right: auto; content: "Acciones"; }
-
-td.clickable { cursor: pointer; transition: color var(--t-fast); }
-td.clickable:hover { color: #c7d2fe; }
-.empty { grid-column: 1 / -1; text-align: center; padding: 42px 20px; color: var(--muted); }
-.empty::before { content: none !important; }
-
-/* ==================== FORMULARIO Y BOTONES ==================== */
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
-.field { display: flex; flex-direction: column; }
-.field.full { grid-column: 1 / -1; }
-label { font-size: .8rem; font-weight: 700; color: var(--text-soft); margin-bottom: 6px; }
-input, textarea, select {
-  padding: 11px 13px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
-  font-size: .93rem; color: var(--text); background: rgba(15, 23, 42, .72); transition: all var(--t-fast);
-}
-input:focus, textarea:focus, select:focus {
-  outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(124, 140, 255, .14);
-}
-select {
-  appearance: none; padding-right: 38px;
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='3'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 12px center, rgba(15, 23, 42, .72);
-}
-input.invalid, textarea.invalid, select.invalid { border-color: var(--danger); }
-
-.btn {
-  padding: 10px 20px; border: none; border-radius: 10px; font-size: .9rem;
-  font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-  transition: all var(--t-fast); white-space: nowrap;
-}
-.btn.primary { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; }
-.btn.primary:hover { background: linear-gradient(135deg, var(--primary-hover), var(--primary-dark)); }
-.btn.secondary { background: rgba(148, 163, 184, .16); color: var(--text); }
-.btn.secondary:hover { background: rgba(148, 163, 184, .24); }
-.btn.ghost { background: transparent; border: 1px solid var(--border-strong); color: var(--text-soft); }
-.btn.ghost:hover { background: rgba(124, 140, 255, .1); border-color: var(--primary); color: #c7d2fe; }
-.btn.danger, .btn.edit { padding: 7px 12px; font-size: .78rem; color: #fff; }
-.btn.danger { background: var(--danger); }
-.btn.edit { background: var(--primary-dark); }
-
-/* ==================== MODALES ==================== */
-.modal {
-  position: fixed; inset: 0; background: rgba(2, 6, 23, .72); backdrop-filter: blur(8px);
-  display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 999; overflow-y: auto;
-}
-.modal-content {
-  background: linear-gradient(160deg, rgba(30, 41, 59, .96), rgba(15, 23, 42, .98));
-  border: 1px solid var(--border-strong); border-radius: 22px; padding: 28px;
-  width: 100%; max-width: 840px; max-height: 92vh; overflow-y: auto; box-shadow: var(--shadow-xl);
-}
-.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
-.modal-header h2 { font-size: 1.12rem; font-weight: 800; color: #f8fafc; margin: 0; }
-.btn-close { background: transparent; border: none; font-size: 1.1rem; color: var(--muted); cursor: pointer; padding: 7px 11px; border-radius: 10px; }
-.btn-close:hover { background: var(--danger-light); color: #fca5a5; }
-.actions { margin-top: 22px; display: flex; gap: 10px; flex-wrap: wrap; }
-
-/* MODAL DETALLE */
-.detalle-grid { display: grid; grid-template-columns: 200px 1fr; gap: 12px 18px; }
-.detalle-grid dt { font-weight: 800; color: #a5b4fc; font-size: .78rem; text-transform: uppercase; }
-.detalle-grid dd { color: var(--text-soft); background: rgba(15, 23, 42, .68); padding: 11px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
-
-/* ==================== TOAST ==================== */
-.toast {
-  position: fixed; bottom: 24px; right: 24px; padding: 14px 22px; border-radius: var(--radius);
-  color: #fff; font-weight: 700; font-size: .9rem; z-index: 1000; box-shadow: var(--shadow-lg);
-}
-.toast.success { background: var(--success); }
-.toast.error { background: var(--danger); }
-
-/* UTILIDADES */
-.hidden { display: none !important; }
-.mobile-only { display: none !important; }
-
-/* ==================== RESPONSIVE ==================== */
-@media (max-width: 1024px) {
-  tbody tr { grid-template-columns: repeat(6, 1fr); }
-  tbody td:nth-child(n) { grid-column: span 3; }
-  tbody td:nth-child(2), tbody td:nth-child(4), tbody td:nth-child(9) { grid-column: span 6; }
-}
-
-@media (max-width: 900px) {
-  .mobile-only { display: inline-flex !important; }
-  
-  .sidebar {
-    position: fixed; left: 0; top: 0; height: 100vh;
-    transform: translateX(-100%); background: #070b14; z-index: 1000;
-  }
-  .sidebar.open { transform: translateX(0); }
-  
-  .sidebar-overlay {
-    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6);
-    z-index: 999; backdrop-filter: blur(2px); display: none;
-  }
-  .sidebar-overlay.active { display: block; }
-
-  .app-layout { flex-direction: column; }
-  .container { padding: 20px 16px; }
-  .app-header { padding: 14px 16px; }
-  .header-text h1 { font-size: 1.2rem; }
-  .header-text .subtitle { display: none; }
-  
-  tbody tr { grid-template-columns: repeat(2, 1fr); gap: 12px; }
-  tbody td:nth-child(n) { grid-column: span 1; }
-  tbody td:nth-child(2), tbody td:nth-child(4), tbody td:nth-child(9), tbody td.actions-cell { grid-column: span 2; }
-  
-  .detalle-grid { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 480px) {
-  tbody tr { grid-template-columns: 1fr; }
-  tbody td:nth-child(n), tbody td.actions-cell { grid-column: span 1; }
-  .toast { left: 16px; right: 16px; bottom: 16px; max-width: none; }
-}
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
