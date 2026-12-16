@@ -3,15 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Registro y administración de gestiones de procedimientos médicos." />
   <title>Gestión de Procedimientos</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
 
-  <!-- HEADER -->
+  <!-- ==================== HEADER ==================== -->
   <header class="app-header">
     <div class="header-content">
-      <button id="btn-toggle-sidebar" class="btn ghost mobile-only" aria-label="Menú">☰</button>
+      <button id="btn-toggle-sidebar" class="btn ghost mobile-only" type="button" aria-label="Abrir menú">☰</button>
       <div class="header-text">
         <h1>🏥 Gestión de Procedimientos</h1>
         <p class="subtitle">Registro y administración de gestiones de pacientes</p>
@@ -19,39 +20,37 @@
     </div>
   </header>
 
-  <!-- LAYOUT PRINCIPAL (SIDEBAR + CONTENIDO) -->
+  <!-- ==================== LAYOUT PRINCIPAL ==================== -->
   <div class="app-layout">
-    
+
     <!-- SIDEBAR: FILTRO POR EMPRESAS -->
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="Filtros por empresa">
       <div class="sidebar-header">
         <h3>MENÚ DE FILTROS</h3>
-        <button id="btn-close-sidebar" class="btn-close mobile-only" aria-label="Cerrar menú">✕</button>
+        <button id="btn-close-sidebar" class="btn-close mobile-only" type="button" aria-label="Cerrar menú">✕</button>
       </div>
-      
-      <!-- Botón "Todas" -->
-      <button class="sidebar-item active" data-empresa="Todas" id="btn-filtro-todas">
+
+      <!-- Botón "Todas las Empresas" -->
+      <button class="sidebar-item active" data-empresa="Todas" id="btn-filtro-todas" type="button">
         <div class="item-left">
-          <span class="icon">🏢</span>
+          <span class="icon" aria-hidden="true">🏢</span>
           <span>Todas las Empresas</span>
         </div>
-        <span class="badge" id="badge-total">0</span>
+        <span class="badge" id="badge-total" data-count="0">0</span>
       </button>
 
       <!-- Lista dinámica generada por JS -->
-      <div class="sidebar-list" id="lista-empresas">
-        <!-- JS inyecta las empresas aquí -->
-      </div>
+      <div class="sidebar-list" id="lista-empresas"></div>
     </aside>
 
-    <!-- CONTENIDO PRINCIPAL (TABLA) -->
+    <!-- CONTENIDO PRINCIPAL -->
     <main class="container">
       <section class="card">
         <div class="table-header">
           <h2>📋 Gestiones Registradas</h2>
           <div class="header-actions">
-            <button id="btn-refresh" class="btn ghost">🔄 Refrescar</button>
-            <button id="btn-nueva" class="btn primary">+ Nueva Gestión</button>
+            <button id="btn-refresh" class="btn ghost" type="button">🔄 Refrescar</button>
+            <button id="btn-nueva" class="btn primary" type="button">＋ Nueva Gestión</button>
           </div>
         </div>
 
@@ -60,6 +59,8 @@
             type="search"
             id="search"
             placeholder="🔍 Buscar por CUPS, descripción, empresa o especialidad..."
+            autocomplete="off"
+            aria-label="Buscar gestiones"
           />
         </div>
 
@@ -80,7 +81,7 @@
               </tr>
             </thead>
             <tbody id="tbody">
-              <tr>
+              <tr class="empty-row">
                 <td colspan="10" class="empty">Cargando registros...</td>
               </tr>
             </tbody>
@@ -92,7 +93,7 @@
   </div>
 
   <!-- ==================== MODAL NUEVA / EDITAR GESTIÓN ==================== -->
-  <div id="modal" class="modal hidden">
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="form-title">
     <div class="modal-content">
       <div class="modal-header">
         <h2 id="form-title">Registrar Nueva Gestión</h2>
@@ -103,9 +104,18 @@
         <input type="hidden" id="row-id" />
 
         <div class="grid">
+
           <div class="field">
-            <label for="cups">Código CUPS <span class="opt">(opcional)</span></label>
-            <input type="text" id="cups" name="cups" placeholder="Ej: 890201" autocomplete="off" />
+            <label for="cups">Código CUPS <span class="opt">(opcional · 6 dígitos)</span></label>
+            <input
+              type="text"
+              id="cups"
+              name="cups"
+              placeholder="Ej: 053202"
+              inputmode="numeric"
+              maxlength="6"
+              autocomplete="off"
+            />
           </div>
 
           <div class="field">
@@ -167,12 +177,26 @@
 
           <div class="field full">
             <label for="descripcion">Descripción del procedimiento *</label>
-            <textarea id="descripcion" name="descripcion" rows="2" required></textarea>
+            <textarea
+              id="descripcion"
+              name="descripcion"
+              rows="2"
+              placeholder="Describe el procedimiento realizado"
+              required
+            ></textarea>
           </div>
 
           <div class="field">
             <label for="valor">Valor parametrizado *</label>
-            <input type="number" id="valor" name="valor" step="0.01" min="0" required />
+            <input
+              type="number"
+              id="valor"
+              name="valor"
+              step="0.01"
+              min="0"
+              inputmode="decimal"
+              required
+            />
           </div>
 
           <div class="field">
@@ -187,13 +211,14 @@
 
           <div class="field">
             <label for="documento">Documento del paciente *</label>
-            <input type="text" id="documento" name="documento" required />
+            <input type="text" id="documento" name="documento" inputmode="numeric" required />
           </div>
 
           <div class="field">
             <label for="nombre">Nombre del paciente *</label>
-            <input type="text" id="nombre" name="nombre" required />
+            <input type="text" id="nombre" name="nombre" autocomplete="off" required />
           </div>
+
         </div>
 
         <div class="actions">
@@ -205,7 +230,7 @@
   </div>
 
   <!-- ==================== MODAL DETALLE ==================== -->
-  <div id="modal-detalle" class="modal hidden">
+  <div id="modal-detalle" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detalle-title">
     <div class="modal-content">
       <div class="modal-header">
         <h2 id="detalle-title">Detalle de la Gestión</h2>
@@ -218,7 +243,7 @@
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
